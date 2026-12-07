@@ -159,7 +159,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--red)}
     <div class="types" id="types"></div>
     <div class="lab">Sonido</div>
     <div class="chips" id="snds"></div>
-    <label class="chk"><input type="checkbox" id="cal"> Avisarme también con la app cerrada (lo añade a tu Calendario)</label>
+    <label class="chk"><input type="checkbox" id="cal"> Avisarme también con el móvil bloqueado (se añade a tu Calendario; solo pulsa «Añadir»)</label>
     <button class="save" id="save">Guardar recordatorio</button>
   </section>
 </div>
@@ -179,6 +179,7 @@ const $=s=>document.querySelector(s);
 const KEY='recuerdame.v1';
 let items=[],prefs={voice:true,cal:false};
 try{items=JSON.parse(localStorage.getItem(KEY))||[];prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(KEY+'.p'))||{})}catch(e){}
+if(prefs.calV!==2){prefs.cal=true;prefs.calV=2}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(items));localStorage.setItem(KEY+'.p',JSON.stringify(prefs))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -418,7 +419,7 @@ function ics(list){
     i.rep?'RRULE:FREQ='+{d:'DAILY',w:'WEEKLY',m:'MONTHLY',y:'YEARLY'}[i.rep]:'','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(i.text),'TRIGGER:PT0M','END:VALARM','END:VEVENT'].filter(Boolean).join('\r\n'));
   const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Recuerdame//ES','CALSCALE:GREGORIAN',...ev,'END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(txt);a.download='recordatorio.ics';document.body.appendChild(a);a.click();a.remove();
-  toast('En la ventana del Calendario, pulsa «Añadir»');
+  toast(list.length>1?'Pulsa «Añadir todo» para guardarlos en el Calendario':'Pulsa «Añadir» para que te avise con el móvil bloqueado');
 }
 $('#calAll').addEventListener('click',()=>ics(items.filter(i=>!i.done&&i.at>Date.now())));
 
