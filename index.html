@@ -131,7 +131,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--red)}
   <div class="filters" id="filters"></div>
   <div id="list"></div>
   <div class="more">
-    <button id="calAll"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Pasar todos al Calendario del iPhone</button>
+    <button id="calAll" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Pasar todos al Calendario del iPhone</button>
     <button id="voice"></button>
   </div>
   <p class="note"><b>Cómo te aviso.</b> Con la app abierta suena el tono, sale el mensaje a pantalla completa y te lo leo en voz alta. Con la app cerrada o el móvil bloqueado, el iPhone no deja sonar a las web apps: para esos, activa «Avisarme también con la app cerrada» y se guarda en tu Calendario, que sí suena.</p>
@@ -159,7 +159,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--red)}
     <div class="types" id="types"></div>
     <div class="lab">Sonido</div>
     <div class="chips" id="snds"></div>
-    <label class="chk"><input type="checkbox" id="cal"> Avisarme también con el móvil bloqueado (se añade a tu Calendario; solo pulsa «Añadir»)</label>
+    <label class="chk"><input type="checkbox" id="cal"> Avisarme también con el móvil bloqueado (lo añade a tu Calendario con el atajo «Recuérdame»)</label>
     <button class="save" id="save">Guardar recordatorio</button>
   </section>
 </div>
@@ -317,7 +317,7 @@ $('#save').addEventListener('click',()=>{
   if(it)Object.assign(it,{text,at:new Date(when.value).getTime(),rep:rep.value,snd:sel.snd,type:sel.type,fired:false});
   else{it={id:Date.now().toString(36),text,at:new Date(when.value).getTime(),rep:rep.value,snd:sel.snd,type:sel.type,done:false};items.push(it)}
   save();render();closeSheet();
-  if(prefs.cal)ics([it]);else toast('Listo: '+fmtDay(new Date(it.at))+' a las '+hm(new Date(it.at)));
+  if(prefs.cal)toCal(it);else toast('Listo: '+fmtDay(new Date(it.at))+' a las '+hm(new Date(it.at)));
 });
 
 /* ---------- Dictado por voz ---------- */
@@ -360,7 +360,7 @@ $('#list').addEventListener('click',e=>{
   const a=b.dataset.a;
   if(a==='ok'){complete(it);toast(it.rep?'Hecho. Próximo: '+fmtDay(new Date(it.at))+' '+hm(new Date(it.at)):'¡Hecho!')}
   if(a==='del'){const k=items.indexOf(it);items.splice(k,1);save();render();toast('Borrado.',['Deshacer',()=>{items.splice(k,0,it);save();render()}])}
-  if(a==='cal')ics([it]);
+  if(a==='cal')toCal(it);
   if(a==='edit')openSheet(it);
 });
 function next(it){const d=new Date(it.at);do{if(it.rep==='d')d.setDate(d.getDate()+1);else if(it.rep==='w')d.setDate(d.getDate()+7);else if(it.rep==='y')d.setFullYear(d.getFullYear()+1);else d.setMonth(d.getMonth()+1)}while(d<=Date.now());return d.getTime()}
@@ -421,6 +421,10 @@ function ics(list){
   const a=document.createElement('a');a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(txt);a.download='recordatorio.ics';document.body.appendChild(a);a.click();a.remove();
   toast(list.length>1?'Pulsa «Añadir todo» para guardarlos en el Calendario':'Pulsa «Añadir» para que te avise con el móvil bloqueado');
 }
+/* Atajo de iPhone «Recuérdame»: recibe 'fecha\ntítulo' y crea el evento con aviso, sin preguntar */
+function toCal(it){const d=new Date(it.at);
+  const txt=`${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}\n${it.text}`;
+  location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Recuérdame')+'&input=text&text='+encodeURIComponent(txt)}
 $('#calAll').addEventListener('click',()=>ics(items.filter(i=>!i.done&&i.at>Date.now())));
 
 /* ---------- Instalación ---------- */
