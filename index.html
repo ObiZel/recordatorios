@@ -24,6 +24,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f4f2f0,#0f0d0c);--sf:light-dark(#ffffff,#1c1917);--ink:light-dark(#151312,#f4efe9);--mute:light-dark(#6f6863,#a39b94);
 --line:light-dark(#e8e3df,#2e2724);--red:#ff4d3d;--yel:#ffd84d}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Outfit,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;cursor:pointer;background:none}
@@ -68,6 +69,15 @@ li.late .txt small b{color:var(--red)}
 .empty svg{margin:0 auto 10px;opacity:.5}
 .more{margin:26px 0 0;display:grid;gap:8px}
 .more button{background:var(--sf);border-radius:16px;min-height:52px;padding:0 16px;text-align:left;display:flex;gap:12px;align-items:center;font-size:16px}
+.push{background:var(--sf);border-radius:22px;padding:16px;margin-top:8px}
+.push h3{margin:0 0 4px;font-size:20px;font-weight:800}
+.push p{margin:0 0 8px;color:var(--mute);font-size:15px}
+.push li{display:list-item;background:none;padding:0;border-radius:0;animation:none}
+.push ol{margin:0 0 14px;padding-left:20px;font-size:15px;display:grid;gap:8px}
+.push a{color:var(--red);font-weight:700}
+.topic{display:flex;gap:8px;align-items:center;margin-top:6px}
+.topic code{flex:1;background:var(--bg);border-radius:12px;padding:10px;font-size:14px;overflow-wrap:anywhere}
+.topic button{flex:none;min-height:42px;padding:0 14px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700}
 .note{font-size:14px;color:var(--mute);padding:14px 4px 0}
 .note b{color:var(--ink)}
 .banner{display:none;background:var(--yel);color:#151312;border-radius:18px;padding:12px 14px;margin:14px 0 0;font-size:15px}
@@ -134,7 +144,17 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--red)}
     <button id="calAll" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Pasar todos al Calendario del iPhone</button>
     <button id="voice"></button>
   </div>
-  <p class="note"><b>Cómo te aviso.</b> Con la app abierta suena el tono, sale el mensaje a pantalla completa y te lo leo en voz alta. Con la app cerrada o el móvil bloqueado, el iPhone no deja sonar a las web apps: para esos, activa «Avisarme también con la app cerrada» y se guarda en tu Calendario, que sí suena.</p>
+  <section class="push" id="push">
+    <h3>Avisos con el móvil bloqueado</h3>
+    <p id="pushState"></p>
+    <ol>
+      <li>Instala la app gratuita <a href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener"><b>ntfy</b></a> del App Store y permite sus notificaciones.</li>
+      <li>En ntfy pulsa <b>+</b>, pega este nombre y pulsa <b>Subscribe</b>:<div class="topic"><code id="topic"></code><button id="copyT">Copiar</button></div></li>
+      <li>Vuelve aquí y pulsa el botón de abajo. Te llegará una notificación de prueba.</li>
+    </ol>
+    <button class="save" id="pushOn">Activar y enviar prueba</button>
+  </section>
+  <p class="note"><b>Cómo te aviso.</b> Con la app abierta suena el tono, sale el mensaje a pantalla completa y te lo leo en voz alta. Con el móvil bloqueado te avisa la app ntfy con una notificación, si la has activado arriba. ntfy solo admite avisos programados hasta 3 días vista: los que estén más lejos se programan solos la próxima vez que abras Recuérdame.</p>
   <div class="pad"></div>
 </main>
 <button class="fab" id="new"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nuevo</button>
@@ -159,7 +179,7 @@ textarea:focus,input:focus,select:focus{outline:none;border-color:var(--red)}
     <div class="types" id="types"></div>
     <div class="lab">Sonido</div>
     <div class="chips" id="snds"></div>
-    <label class="chk"><input type="checkbox" id="cal"> Avisarme también con el móvil bloqueado (lo añade a tu Calendario con el atajo «Recuérdame»)</label>
+    <label class="chk" hidden><input type="checkbox" id="cal"> Avisarme también con el móvil bloqueado (lo añade a tu Calendario con el atajo «Recuérdame»)</label>
     <button class="save" id="save">Guardar recordatorio</button>
   </section>
 </div>
@@ -179,8 +199,10 @@ const $=s=>document.querySelector(s);
 const KEY='recuerdame.v1';
 let items=[],prefs={voice:true,cal:false};
 try{items=JSON.parse(localStorage.getItem(KEY))||[];prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(KEY+'.p'))||{})}catch(e){}
-if(prefs.calV!==2){prefs.cal=true;prefs.calV=2}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(items));localStorage.setItem(KEY+'.p',JSON.stringify(prefs))}catch(e){}};
+prefs.cal=false;
+if(!prefs.topic){const r=crypto.getRandomValues(new Uint8Array(12));prefs.topic='recuerdame-'+[...r].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x%32]).join('')}
+prefs.sent=prefs.sent||{};
+const save=()=>{setTimeout(sync,300);try{localStorage.setItem(KEY,JSON.stringify(items));localStorage.setItem(KEY+'.p',JSON.stringify(prefs))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const toLocal=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -426,6 +448,32 @@ function toCal(it){const d=new Date(it.at);
   const txt=`${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}\n${it.text}`;
   location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Recuérdame')+'&input=text&text='+encodeURIComponent(txt)}
 $('#calAll').addEventListener('click',()=>ics(items.filter(i=>!i.done&&i.at>Date.now())));
+
+/* ---------- Avisos con el móvil bloqueado (ntfy.sh) ---------- */
+const NT='https://ntfy.sh/';
+function pushUI(){$('#topic').textContent=prefs.topic;
+  $('#pushState').textContent=prefs.push?'Activados. Los recordatorios de los próximos 3 días te llegarán aunque el móvil esté bloqueado.':'Desactivados. Configúralo una vez en 1 minuto:';
+  $('#pushOn').textContent=prefs.push?'Enviar otra prueba':'Activar y enviar prueba'}
+$('#copyT').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(prefs.topic);toast('Copiado')}catch(e){toast('Mantén pulsado el nombre para copiarlo')}});
+$('#pushOn').addEventListener('click',async()=>{
+  try{const r=await fetch(NT+prefs.topic+'?title='+encodeURIComponent('Recuérdame')+'&priority=5&tags=bell',{method:'POST',body:'¡Funciona! Así te avisaré con el móvil bloqueado.'});
+    if(!r.ok)throw 0;prefs.push=true;save();pushUI();toast('Prueba enviada. Mira si te llega la notificación')}
+  catch(e){toast('No he podido conectar. Revisa tu conexión a internet')}});
+let syncing=false;
+async function sync(){
+  if(!prefs.push||syncing)return;syncing=true;
+  try{const now=Date.now(),want={};
+    for(const i of items)if(!i.done&&!i.fired&&i.at>now+15e3&&i.at<now+3*864e5-12e4)want[i.id+'-'+Math.floor(i.at/1000)]=i;
+    for(const[k,at]of Object.entries(prefs.sent)){if(want[k])continue;
+      if(at>now)try{await fetch(NT+prefs.topic+'/'+k+'/delete')}catch(e){continue}
+      delete prefs.sent[k]}
+    for(const[k,i]of Object.entries(want)){if(prefs.sent[k])continue;const t=T(i.type);
+      try{const r=await fetch(NT+prefs.topic+'/'+k+'?title='+encodeURIComponent(t.n+' · '+hm(new Date(i.at)))+'&priority=5&tags=bell&delay='+Math.floor(i.at/1000),{method:'POST',body:i.text});
+        if(r.ok)prefs.sent[k]=i.at}catch(e){}}
+    try{localStorage.setItem(KEY+'.p',JSON.stringify(prefs))}catch(e){}
+  }finally{syncing=false}}
+setInterval(sync,10*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+pushUI();
 
 /* ---------- Instalación ---------- */
 const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
